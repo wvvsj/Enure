@@ -36,7 +36,8 @@ body {
   position:fixed; inset:0;
   display:flex; flex-direction:column;
   align-items:center; justify-content:center;
-  z-index: 10;
+  /* 파동 오버레이(9000)보다 위에 올려 전환 중에도 버튼이 가려지지 않도록 함 */
+  z-index: 9500;
 }
 
 .bar-wrap {
@@ -49,6 +50,31 @@ body {
               opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   opacity: 1;
 }
+
+/* ── ENURE 워드마크: 전환(반전) 후에만 등장, 가로 슬릿(스캔라인) 스타일 ── */
+#enure-wordmark {
+  position:absolute;
+  left:50%;
+  top:calc(50% - 150px);
+  transform:translateX(-50%);
+  pointer-events:none;
+  user-select:none;
+  opacity:0;
+  transition:opacity 0.6s ease;
+  color:#fff;
+}
+#enure-wordmark svg {
+  width:300px;   /* 버튼(300px)과 동일 폭 */
+  height:auto;
+  display:block;
+  overflow:visible;
+}
+/* 전환 후에만 표시 */
+body.inverted-state #enure-wordmark { opacity:1; }
+
+/* 세 번째 규칙 hanging indent: 접두부 고정, 본문은 자체 왼쪽 끝에 줄맞춤 */
+.rule-prefix { flex:0 0 auto; white-space:nowrap; }
+.rule-body  { flex:1 1 auto; text-align:left; }
 
 .bar-solid {
   position:absolute; inset:0;
@@ -67,6 +93,27 @@ body {
   opacity:0;
   transition:color 1.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s;
   pointer-events:none;
+}
+
+/* ── 파동 경계를 따라 점진적으로 색이 반전되는 레이어 ── */
+.bar-invert {
+  position:absolute; inset:0;
+  pointer-events:none;
+  /* 기본은 완전히 가려져(클립되어) 보이지 않음 */
+  clip-path: circle(0px at -9999px -9999px);
+  z-index:2;
+}
+.bar-invert .bar-solid-inv {
+  position:absolute; inset:0;
+  background:#fff;   /* 반전: 검정 막대 → 흰색 */
+}
+.bar-invert .bar-label-inv {
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  color:#000;        /* 반전: 흰 글씨 → 검정 */
+  font-size:12px; letter-spacing:.32em;
+  text-transform:uppercase;
+  white-space:normal;
 }
 
 /* ── 중간 Archive 호버 효과 ── */
@@ -255,6 +302,7 @@ body {
 /* ── STREAMING_CHUNK: 마지막 버튼 클릭 후 상태 변환 (완전 동결 및 무조건 차단) ── */
 body.inverted-state {
   background-color: #000;
+  transition: none;
 }
 body.inverted-state #cursor {
   background-color: #fff;
@@ -268,16 +316,18 @@ body.inverted-state .bar-solid {
   background-color: #fff !important;
   transform: none !important;
   opacity: 1 !important;
+  transition: none !important;
 }
 body.inverted-state .bar-label {
   color: #000 !important;
   opacity: 1 !important;
-}
-body.inverted-state #enure-wrap .bar-label {
-  font-size: 14px !important;
-  letter-spacing: .52em !important;
+  transition: none !important;
 }
 body.inverted-state #shop-canvas {
+  display: none !important;
+}
+/* 전환 완료 후엔 bar-invert 레이어를 숨기고 CSS 반전 상태로만 표시 */
+body.inverted-state .bar-invert {
   display: none !important;
 }
 </style>
@@ -350,17 +400,43 @@ body.inverted-state #shop-canvas {
 
 <!-- 기본 상태의 3단 스택 레이아웃 -->
 <div id="stage">
+  <!-- 전환 후 등장: 흰 텍스트 ENURE 위에 검은 수평 줄무늬 오버레이 -->
+  <div id="enure-wordmark" aria-label="ENURE">
+    <svg id="enure-wordmark-svg" viewBox="0 0 300 56" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- 검은 수평 줄무늬 패턴: 흰 바탕에 검은 줄 반복 -->
+        <pattern id="scanlines" x="0" y="0" width="300" height="9" patternUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="300" height="9" fill="#fff"/>
+          <rect x="0" y="0" width="300" height="3.6" fill="#000"/>
+        </pattern>
+        <!-- 텍스트를 클립 경로로 사용 -->
+        <clipPath id="text-clip">
+          <text x="150" y="44"
+            font-family="'Helvetica Neue', Arial, sans-serif"
+            font-size="52" font-weight="700"
+            letter-spacing="6"
+            text-anchor="middle"
+            text-rendering="geometricPrecision">ENURE</text>
+        </clipPath>
+      </defs>
+      <!-- 줄무늬 패턴을 텍스트 모양으로 클립 -->
+      <rect x="0" y="0" width="300" height="56" fill="url(#scanlines)" clip-path="url(#text-clip)"/>
+    </svg>
+  </div>
   <div class="bar-wrap" id="shop-wrap">
     <div class="bar-solid" id="shop-solid"></div>
     <div class="bar-label">shop</div>
+    <div class="bar-invert"><div class="bar-solid-inv"></div><div class="bar-label-inv">shop</div></div>
   </div>
   <div class="bar-wrap" id="archive-wrap">
     <div class="bar-solid"></div>
     <div class="bar-label">archive</div>
+    <div class="bar-invert"><div class="bar-solid-inv"></div><div class="bar-label-inv">archive</div></div>
   </div>
   <div class="bar-wrap" id="enure-wrap">
     <div class="bar-solid"></div>
     <div class="bar-label">enure</div>
+    <div class="bar-invert"><div class="bar-solid-inv"></div><div class="bar-label-inv">enure</div></div>
   </div>
 </div>
 
@@ -724,16 +800,14 @@ let glitchActive = false;
 let glitchOriginX = 0.5, glitchOriginY = 0.5;
 let glitchRaf = null;
 
-// 스크린샷 2026-06-04 142638_2.jpg 특유의 서늘하고 정교한 터미널 컬러 추출
-// mix-blend-mode: difference 특성에 따라, 흰색 배경 위에서 반전 감산 가동되어 실화소로 맺힐 보색 매핑 설계
 const INVERTED_GLITCH_COLORS = [
-  '#ff0f00', // 화면에 Cyan (#00f0ff) 으로 맺힘
-  '#ff0033', // 화면에 Green-Cyan (#00ffcc) 으로 맺힘
-  '#ff0099', // 화면에 Lime Green (#00ff66) 으로 맺힘
-  '#3300ff', // 화면에 Yellow-Lime (#ccff00) 으로 맺힘
-  '#e1a284', // 화면에 Teal (#1e5d7b) 으로 맺힘
-  '#000000', // 화면에 White (#ffffff) 으로 맺힘
-  '#ff2727'  // 화면에 Cyan-Blue (#00d8d8) 으로 맺힘
+  '#00f0ff',
+  '#00ffcc',
+  '#00ff66',
+  '#ccff00',
+  '#1e5d7b',
+  '#ffffff',
+  '#00d8d8'
 ];
 
 function resizeGlitchCanvas() {
@@ -749,8 +823,7 @@ function pseudoRandom(x, y) {
   return h - Math.floor(h);
 }
 
-// 캔버스에 색상 반전 블렌딩 모드를 직접 장착하여, 이 캔버스가 지나는 곳은 무조건 반전
-glitchCanvas.style.mixBlendMode = 'difference';
+// mix-blend-mode 제거 — 캔버스를 직접 검정으로 채움
 
 /* ── STREAMING_CHUNK: 극도로 세분화된 가로세로 격자 스캔라인 및 갭 제어 드로잉 ── */
 function drawGlitch(progress) {
@@ -759,27 +832,29 @@ function drawGlitch(progress) {
 
   const ox = glitchOriginX * W, oy = glitchOriginY * H;
   // 다중 고주파 각도 함수를 기하학적으로 합성하여 경계면이 불타듯 찢어지는 비선형 마진 설계
-  const maxR = Math.hypot(Math.max(ox, W - ox), Math.max(oy, H - oy)) * 1.05;
+  // 경계 노이즈 최대 진폭(약 260px) 이상의 여유를 둬서 끝에서 화면 모서리까지 완전히 덮이게 함
+  const maxR = Math.hypot(Math.max(ox, W - ox), Math.max(oy, H - oy)) + 320;
   const curR = maxR * progress;
 
   if (progress <= 0) return;
 
   const isFullyExpanded = progress >= 0.99;
   const borderW = 160; // 경계부의 화려한 네온 지터 깊이값
+  // 전개 후반부에는 경계 흔들림을 점차 0으로 수렴시켜 모서리 빈틈 제거
+  const noiseDamp = Math.max(0, 1 - Math.pow(Math.max(0, (progress - 0.8) / 0.2), 2));
 
-  // 1. 기본 반전 배경 레이어: mix-blend-mode: difference 위에서 흰색(#ffffff)을 드로잉하여 
-  // 흰 배경을 검은색으로, 검은 버튼들을 흰색으로 영구 동적 반전시킵니다!
-  gctx.fillStyle = '#ffffff';
+  // 파동 안쪽을 검정으로 직접 채움
+  gctx.fillStyle = '#000000';
   gctx.beginPath();
   
   // 다중 오프셋 노이즈를 연동해 전압이 사정없이 흔들려 찢어진 기하 파형 형태의 궤적을 드로잉
   const numPoints = 120;
   for (let i = 0; i <= numPoints; i++) {
     const angle = (i / numPoints) * Math.PI * 2;
-    const boundaryNoise = Math.sin(angle * 4.5) * 110
+    const boundaryNoise = (Math.sin(angle * 4.5) * 110
                         + Math.cos(angle * 12.8) * 65
                         + Math.sin(angle * 24.5) * 35
-                        + Math.cos(angle * 2.2 + progress * 8) * 50;
+                        + Math.cos(angle * 2.2 + progress * 8) * 50) * noiseDamp;
     const r = curR + boundaryNoise;
     const x = ox + Math.cos(angle) * r;
     const y = oy + Math.sin(angle) * r;
@@ -821,10 +896,10 @@ function drawGlitch(progress) {
       const angle = Math.atan2(dy, dx);
 
       // 다중 삼각함수를 합성하여 경계면이 상하좌우로 기하학적으로 격렬하게 찢어지는 파형 생성
-      const noise = Math.sin(angle * 4.5) * 110
+      const noise = (Math.sin(angle * 4.5) * 110
                   + Math.cos(angle * 12.8) * 65
                   + Math.sin(angle * 24.5) * 35
-                  + Math.cos(angle * 2.2 + progress * 8) * 50;
+                  + Math.cos(angle * 2.2 + progress * 8) * 50) * noiseDamp;
       
       const irregularLimit = curR + noise;
 
@@ -863,6 +938,27 @@ function drawGlitch(progress) {
   for (let y = 0; y < H; y += 3) {
     gctx.fillRect(0, y, W, 1);
   }
+
+  // 4. 파동 경계를 따라 세 버튼의 색을 점진적으로 반전 (clip-path 원형 리빌)
+  updateBarInverts(ox, oy, curR);
+}
+
+/* ── 파동 원점/반경을 각 버튼의 로컬 좌표로 환산해 clip-path 원형 리빌 적용 ── */
+const barInvertEls = document.querySelectorAll('.bar-invert');
+function updateBarInverts(ox, oy, curR) {
+  barInvertEls.forEach(inv => {
+    const wrap = inv.parentElement;
+    const rect = wrap.getBoundingClientRect();
+    // 뷰포트 기준 파동 원점을 버튼 내부 로컬 좌표로 변환
+    const localX = ox - rect.left;
+    const localY = oy - rect.top;
+    // clip-path circle의 반경은 버튼 로컬 좌표 기준.
+    // 파동 반경 curR은 뷰포트 원점(ox,oy) 기준의 거리이므로,
+    // 버튼 내부 원점(localX,localY)에서의 등가 반경도 동일하게 사용 가능
+    // (좌표계 이동만 있을 뿐 스케일은 동일).
+    // 단, 파동 경계가 버튼을 가로지를 때 부드럽게 드러나도록 그대로 curR 사용.
+    inv.style.clipPath = `circle(${curR}px at ${localX}px ${localY}px)`;
+  });
 }
 
 /* ── STREAMING_CHUNK: 고밀도 글리치 루프 타임라인 관리... ── */
@@ -871,29 +967,24 @@ function glitchExpandLoop(startTime, duration) {
   const t = Math.min((now - startTime) / duration, 1);
   const ease = 1 - Math.pow(1 - t, 4); // 느리게 전개되는 4승 커브
   
-  // 캔버스 opacity: 초반 강하게 → 후반 페이드아웃
-  // 0~60% 구간: 1.0 유지 / 60~100% 구간: 1.0 → 0.0 으로 페이드
-  const canvasOpacity = t < 0.6 ? 1.0 : 1.0 - ((t - 0.6) / 0.4);
-  glitchCanvas.style.opacity = canvasOpacity;
-
-  // 캔버스가 페이드 시작하는 60% 시점에 배경을 검정으로 전환 (캔버스가 가리는 동안 자연스럽게 전환)
-  if (t >= 0.6 && document.body.style.backgroundColor !== '#000') {
-    document.body.style.backgroundColor = '#000';
-  }
+  glitchCanvas.style.opacity = '1';
 
   drawGlitch(ease);
-  
+
   if (t < 1) {
     glitchRaf = requestAnimationFrame(() => glitchExpandLoop(startTime, duration));
   } else {
-    // 팽창 완료 후: CSS invert 트랜지션이 이미 완료된 상태
-    // 캔버스 기반 difference 블렌딩을 해제하고 CSS filter: invert(1) 상태만 유지
+    // difference 캔버스가 보여주는 시각(검은 배경, 흰 버튼, 검은 텍스트)과 동일한 상태를
+    // inverted-state CSS로 즉시 고정한 뒤, 다음 프레임에서 캔버스 제거 (flash 방지)
     document.body.classList.add('inverted-state');
-    gctx.clearRect(0, 0, glitchCanvas.width, glitchCanvas.height);
-    glitchCanvas.style.mixBlendMode = 'normal';
-    glitchCanvas.style.opacity = '0';
-    enureOverlay.classList.remove('active');
-    glitchActive = false;
+    // 버튼 반전 레이어를 완전히 열어 inverted-state 전환과 끊김 없이 이어지도록
+    barInvertEls.forEach(inv => { inv.style.clipPath = 'circle(9999px at 50% 50%)'; });
+    requestAnimationFrame(() => {
+      gctx.clearRect(0, 0, glitchCanvas.width, glitchCanvas.height);
+      glitchCanvas.style.opacity = '0';
+      enureOverlay.classList.remove('active');
+      glitchActive = false;
+    });
   }
 }
 
@@ -936,20 +1027,59 @@ function glitchIdleLoop() {
 function openEnure(e) {
   if (glitchRaf) { clearTimeout(glitchRaf); cancelAnimationFrame(glitchRaf); }
   glitchActive = true;
-  
-  // 클릭 직후 모든 상호작용을 차단하여 포인터가 호버 상태에 고정되게 함
+
   document.querySelectorAll('.bar-wrap').forEach(el => {
     el.style.pointerEvents = 'none';
   });
 
-  // 클릭한 마우스 좌표 획득
   glitchOriginX = (e.clientX) / window.innerWidth;
   glitchOriginY = (e.clientY) / window.innerHeight;
-  
-  // 클릭 직후 모든 버튼 내부 라벨들의 투명도를 강제로 1로 설정 (반전되었을 때 검은 텍스트로 또렷하게 드러나도록 조율)
-  document.querySelectorAll('.bar-label').forEach(label => {
+
+  // 버튼 텍스트를 규칙 문구로 교체 후 작은 폰트로 조정하여 표시
+  const rules = [
+    'FIRST RULE  : YOU NEVER TALK ABOUT ENURE.',
+    'SECOND RULE  : YOU NEVER TALK ABOUT ENURE.',
+    'THIRD RULE : IF THIS IS YOUR FIRST TIME HERE, YOU HAVE TO PURCHASE.'
+  ];
+  // 세 번째 규칙은 "THIRD RULE :" 접두부와 본문을 분리해, 본문이 한 덩어리로
+  // 들여써져 IF와 PURCHASE가 같은 왼쪽 컬럼에 정렬되도록 함
+  const applyRuleStyle = (label, i) => {
+    label.style.fontSize = '8.5px';
+    label.style.letterSpacing = '0.06em';
+    label.style.lineHeight = '1.45';
     label.style.opacity = '1';
-  });
+    if (i === 2) {
+      // 접두부(고정폭) + 본문(블록 정렬) 구조
+      label.style.whiteSpace = 'normal';
+      label.style.display = 'flex';
+      label.style.alignItems = 'center';
+      label.style.justifyContent = 'flex-start';
+      label.style.padding = '0 12px';
+      label.innerHTML =
+        '<span class="rule-prefix">THIRD RULE :&nbsp;</span>' +
+        '<span class="rule-body">IF THIS IS YOUR FIRST TIME HERE, YOU HAVE TO PURCHASE.</span>';
+    } else {
+      label.style.whiteSpace = 'normal';
+      label.style.display = '';
+      label.style.alignItems = '';
+      label.style.justifyContent = '';
+      label.style.padding = '0 10px';
+      label.textContent = rules[i];
+    }
+  };
+
+  [
+    document.querySelector('#shop-wrap .bar-label'),
+    document.querySelector('#archive-wrap .bar-label'),
+    document.querySelector('#enure-wrap .bar-label')
+  ].forEach(applyRuleStyle);
+
+  // 반전 레이어의 라벨에도 동일한 규칙 문구/스타일을 적용해 경계 통과 시 글자가 일치하도록 함
+  [
+    document.querySelector('#shop-wrap .bar-label-inv'),
+    document.querySelector('#archive-wrap .bar-label-inv'),
+    document.querySelector('#enure-wrap .bar-label-inv')
+  ].forEach(applyRuleStyle);
 
   enureOverlay.classList.add('active');
   
